@@ -1,0 +1,39 @@
+name: track-concord
+
+# Concord cannot notify this repository, so its latest release is polled every hour.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: track-concord
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      # GitHub disables a schedule after 60 days without commits; enabling it again resets that.
+      - run: gh workflow enable track-concord.yml
+      - id: concord
+        run: |
+          version=$(scripts/update-concord.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Update to: ${version:-none, already the latest}" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.concord.outputs.version != ''
+        env:
+          VERSION: ${{ steps.concord.outputs.version }}
+        run: |
+          scripts/update-china-ip.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "feat: update Concord to $VERSION"
+          git push
+          gh workflow run release.yml --ref main

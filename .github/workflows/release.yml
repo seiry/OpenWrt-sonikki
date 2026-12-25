@@ -1,0 +1,171 @@
+name: release
+
+# Every push to main builds and tests. It also publishes when the version in sonikki/Makefile has no
+# release yet, so bumping PKG_VERSION or PKG_RELEASE is all a release takes.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['*.md', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read_version() { sed -n 's/^PKG_\(VERSION\|RELEASE\):=//p' "$1/Makefile" | paste -sd- | sed 's/-/-r/'; }
+          version=$(read_version sonikki)
+          if [ "$version" != "$(read_version luci-app-sonikki)" ]; then
+            echo "::error::sonikki is $version but luci-app-sonikki is $(read_version luci-app-sonikki). Give both Makefiles the same PKG_VERSION and PKG_RELEASE."
+            exit 1
+          fi
+          publish=true
+          if gh release view "v$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then publish=false; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "$version, publish: $publish" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    name: build (${{ matrix.arch }}, ${{ matrix.branch }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [aarch64_cortex-a53, aarch64_cortex-a72, aarch64_cortex-a76, aarch64_generic, x86_64]
+        branch: [openwrt-24.10, openwrt-25.12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: ${{ matrix.arch }}-${{ matrix.branch }}
+          FEEDNAME: sonikki
+          PACKAGES: sonikki luci-app-sonikki
+          INDEX: 1
+          KEY_BUILD: ${{ secrets.KEY_BUILD }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          NO_REFRESH_CHECK: true
+          NO_SHFMT_CHECK: true
+      - name: Collect the feed directory
+        run: |
+          mkdir -p "public/${{ matrix.branch }}/${{ matrix.arch }}"
+          mv "bin/packages/${{ matrix.arch }}/sonikki" "public/${{ matrix.branch }}/${{ matrix.arch }}/"
+          ls -l "public/${{ matrix.branch }}/${{ matrix.arch }}/sonikki"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: feed-${{ matrix.arch }}-${{ matrix.branch }}
+          path: public
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    needs: build
+    name: e2e (${{ matrix.arch }}, ${{ matrix.branch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64_generic]
+        branch: [openwrt-24.10, openwrt-25.12]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            image: openwrt/rootfs:x86-64
+          - arch: aarch64_generic
+            runner: ubuntu-24.04-arm
+            image: openwrt/rootfs:armsr-armv8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: feed-${{ matrix.arch }}-${{ matrix.branch }}
+          path: public
+      - run: test/e2e.sh "${{ matrix.image }}-${{ matrix.branch }}" public
+
+  publish:
+    needs: [plan, e2e]
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: feed-*
+          merge-multiple: true
+          path: public
+      - name: Pack one archive per OpenWrt version and architecture
+        run: |
+          mkdir dist
+          for dir in public/*/*/sonikki; do
+            IFS=/ read -r _ branch arch _ <<< "$dir"
+            find "$dir" \( -name '*.apk' -o -name '*.ipk' \) -print0 | xargs -0 tar -czf "dist/sonikki_${VERSION}_${arch}_${branch}.tar.gz" --transform 's#.*/##'
+          done
+          (cd dist && sha256sum -- *.tar.gz > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(sed -n 's/^CONCORD_TAG:=//p' sonikki/Makefile)
+          gh release create "v$VERSION" dist/* -R "$GITHUB_REPOSITORY" --title "$VERSION" --notes "Bundles [Concord $tag](https://github.com/concord-net/concord/releases/tag/${tag/+/%2B}).
+
+          Install or update: \`wget -O - https://seiry.github.io/sonikki/install.sh | sh\`
+
+          Built from $GITHUB_REPOSITORY@$GITHUB_SHA. Check a download with \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`."
+
+  feed:
+    needs: [plan, e2e, publish]
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: feed-*
+          merge-multiple: true
+          path: public
+      - name: Add the keys, scripts and a file listing
+        run: |
+          cp feed/* public/
+          {
+            echo '<!doctype html><meta charset="utf-8"><title>sonikki feed</title><h1>sonikki feed</h1>'
+            echo '<p><a href="https://github.com/seiry/sonikki">github.com/seiry/sonikki</a></p><ul>'
+            find public -type f -printf '%P\n' | sort | sed 's#.*#<li><a href="&">&</a></li>#'
+            echo '</ul>'
+          } > "$RUNNER_TEMP/index.html"
+          mv "$RUNNER_TEMP/index.html" public/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v5
