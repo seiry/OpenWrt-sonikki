@@ -4,6 +4,9 @@ English | [中文](README.zh.md)
 
 A fork of [OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) that runs [Concord](https://github.com/concord-net/concord), a proxy core written in Rust, instead of mihomo. The LuCI pages, access control, mixin and transparent proxy are Nikki's.
 
+> [!NOTE]
+> Sony and Concord are trademarks of their respective owners. Sonikki is not affiliated with, sponsored by or endorsed by Sony. The Concord in this project is a proxy core, not the hero shooter, and we hope it stays online longer.
+
 ## What is different from Nikki
 
 - **The core is bundled.** Every package contains the official Concord release binary for its architecture.

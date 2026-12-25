@@ -4,6 +4,9 @@
 
 [OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) 的 fork，把 mihomo 换成了用 Rust 写的代理内核 [Concord](https://github.com/concord-net/concord)。LuCI 页面、访问控制、混入和透明代理都来自 Nikki。
 
+> [!NOTE]
+> Sony 和 Concord 是其各自所有者的商标。sonikki 与索尼没有任何关系，也未获其赞助或认可。这里的 Concord 是代理内核，不是那款英雄射击游戏，希望它在线的时间能长一点。
+
 ## 和 Nikki 的区别
 
 - **内置内核。** 每个安装包都带有对应架构的 Concord 官方二进制。
