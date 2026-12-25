@@ -1,4 +1,4 @@
-# Sonikki
+# OpenWrt-sonikki
 
 中文 | [English](README.en.md)
 
@@ -24,7 +24,7 @@
 ## 安装
 
 ```shell
-wget -O - https://seiry.github.io/sonikki/install.sh | sh
+wget -O - https://seiry.github.io/OpenWrt-sonikki/install.sh | sh
 ```
 
 它会添加带签名的软件源并安装 sonikki。**如果已经装了 Nikki，会直接替换并保留原有配置。** 两者都使用 `/etc/config/nikki` 和 `/etc/nikki`，不能同时安装。
@@ -38,7 +38,7 @@ apk update && apk upgrade sonikki luci-app-sonikki
 opkg update && opkg upgrade sonikki luci-app-sonikki
 ```
 
-只想添加软件源，运行同一地址下的 `feed.sh`；要连同配置一起卸载，运行 `uninstall.sh`。安装包也可以在 [Releases](https://github.com/seiry/sonikki/releases) 下载。
+只想添加软件源，运行同一地址下的 `feed.sh`；要连同配置一起卸载，运行 `uninstall.sh`。安装包也可以在 [Releases](https://github.com/seiry/OpenWrt-sonikki/releases) 下载。
 
 ## 版本号
 
@@ -54,13 +54,13 @@ opkg update && opkg upgrade sonikki luci-app-sonikki
 ## 校验下载
 
 ```shell
-gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/sonikki
+gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/OpenWrt-sonikki
 ```
 
 ## 编译
 
 ```shell
-echo "src-git sonikki https://github.com/seiry/sonikki.git;main" >> feeds.conf.default
+echo "src-git sonikki https://github.com/seiry/OpenWrt-sonikki.git;main" >> feeds.conf.default
 ./scripts/feeds update -a && ./scripts/feeds install -a
 make package/luci-app-sonikki/compile
 ```

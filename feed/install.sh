@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installs sonikki from its feed. An installed Nikki is replaced and its configuration is kept.
 
-export REPOSITORY_URL="${REPOSITORY_URL:-https://seiry.github.io/sonikki}"
+export REPOSITORY_URL="${REPOSITORY_URL:-https://seiry.github.io/OpenWrt-sonikki}"
 download_dir=/tmp/sonikki-install
 
 wget -q -O /tmp/sonikki-feed.sh "$REPOSITORY_URL/feed.sh" && sh /tmp/sonikki-feed.sh || exit 1

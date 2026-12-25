@@ -1,4 +1,4 @@
-# Sonikki
+# OpenWrt-sonikki
 
 [中文](README.md) | English
 
@@ -24,7 +24,7 @@ A fork of [OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) that 
 ## Install
 
 ```shell
-wget -O - https://seiry.github.io/sonikki/install.sh | sh
+wget -O - https://seiry.github.io/OpenWrt-sonikki/install.sh | sh
 ```
 
 This adds the signed feed and installs sonikki. **If Nikki is installed, it is replaced and its configuration is kept:** both use `/etc/config/nikki` and `/etc/nikki`, so they cannot be installed together.
@@ -38,7 +38,7 @@ apk update && apk upgrade sonikki luci-app-sonikki
 opkg update && opkg upgrade sonikki luci-app-sonikki
 ```
 
-To add only the feed, run `feed.sh` from the same address. To remove sonikki with its configuration, run `uninstall.sh`. Packages are also attached to each [release](https://github.com/seiry/sonikki/releases).
+To add only the feed, run `feed.sh` from the same address. To remove sonikki with its configuration, run `uninstall.sh`. Packages are also attached to each [release](https://github.com/seiry/OpenWrt-sonikki/releases).
 
 ## Versions
 
@@ -54,13 +54,13 @@ A later package can contain an older core than the one `Update Core` installed. 
 ## Verifying a download
 
 ```shell
-gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/sonikki
+gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/OpenWrt-sonikki
 ```
 
 ## Building
 
 ```shell
-echo "src-git sonikki https://github.com/seiry/sonikki.git;main" >> feeds.conf.default
+echo "src-git sonikki https://github.com/seiry/OpenWrt-sonikki.git;main" >> feeds.conf.default
 ./scripts/feeds update -a && ./scripts/feeds install -a
 make package/luci-app-sonikki/compile
 ```

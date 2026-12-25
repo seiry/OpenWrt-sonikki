@@ -138,7 +138,7 @@ jobs:
           tag=$(sed -n 's/^CONCORD_TAG:=//p' sonikki/Makefile)
           gh release create "v$VERSION" dist/* -R "$GITHUB_REPOSITORY" --title "$VERSION" --notes "Bundles [Concord $tag](https://github.com/concord-net/concord/releases/tag/${tag/+/%2B}).
 
-          Install or update: \`wget -O - https://seiry.github.io/sonikki/install.sh | sh\`
+          Install or update: \`wget -O - https://seiry.github.io/OpenWrt-sonikki/install.sh | sh\`
 
           Built from $GITHUB_REPOSITORY@$GITHUB_SHA. Check a download with \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`."
 
@@ -164,7 +164,7 @@ jobs:
           cp feed/* public/
           {
             echo '<!doctype html><meta charset="utf-8"><title>sonikki feed</title><h1>sonikki feed</h1>'
-            echo '<p><a href="https://github.com/seiry/sonikki">github.com/seiry/sonikki</a></p><ul>'
+            echo '<p><a href="https://github.com/seiry/OpenWrt-sonikki">github.com/seiry/OpenWrt-sonikki</a></p><ul>'
             find public -type f -printf '%P\n' | sort | sed 's#.*#<li><a href="&">&</a></li>#'
             echo '</ul>'
           } > "$RUNNER_TEMP/index.html"

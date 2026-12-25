@@ -1,7 +1,7 @@
 #!/bin/sh
 # Adds the signed sonikki feed to apk or opkg.
 
-repository_url="${REPOSITORY_URL:-https://seiry.github.io/sonikki}"
+repository_url="${REPOSITORY_URL:-https://seiry.github.io/OpenWrt-sonikki}"
 
 . /etc/openwrt_release
 

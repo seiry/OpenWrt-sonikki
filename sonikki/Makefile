@@ -25,7 +25,7 @@ define Package/sonikki
   SECTION:=net
   CATEGORY:=Network
   TITLE:=Transparent Proxy with Concord on OpenWrt.
-  URL:=https://github.com/seiry/sonikki
+  URL:=https://github.com/seiry/OpenWrt-sonikki
   DEPENDS:=@(aarch64||x86_64) +ca-bundle +curl +yq +unzip firewall4 +ip-full +libstdcpp +libgcc +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy
   PROVIDES:=nikki
 endef
