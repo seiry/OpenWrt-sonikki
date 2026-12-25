@@ -1,108 +1,69 @@
-![GitHub License](https://img.shields.io/github/license/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) ![GitHub Tag](https://img.shields.io/github/v/release/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/nikkinikki-org/OpenWrt-nikki/total?style=for-the-badge&logo=github) ![GitHub Repo stars](https://img.shields.io/github/stars/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) [![Telegram](https://img.shields.io/badge/Telegram-gray?style=for-the-badge&logo=telegram)](https://t.me/nikkinikki_org)
+# Sonikki
 
 English | [中文](README.zh.md)
 
-# Nikki
+A fork of [OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) that runs [Concord](https://github.com/concord-net/concord), a proxy core written in Rust, instead of mihomo. The LuCI pages, access control, mixin and transparent proxy are Nikki's.
 
-Transparent Proxy with Mihomo on OpenWrt.
+## What is different from Nikki
 
-## Prerequisites
+- **The core is bundled.** Every package contains the official Concord release binary for its architecture.
+- **Core updates on their own.** `Update Core` in LuCI installs the latest Concord release without updating sonikki. It checks the SHA-256, tests your profile with the new core, and goes back to the old core if the new one does not stay up.
+- **Overseas addresses no longer bypass the proxy.** Nikki's mainland China list contains overseas ranges, such as Tencent Cloud's `43.168.0.0/14`, and traffic to them never reaches the core ([#932](https://github.com/nikkinikki-org/OpenWrt-nikki/issues/932)). Sonikki builds the list from the BGP-based [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) data and refreshes it with every Concord update.
+- **`Update Dashboard` works with Concord,** which has no download API of its own.
+- **Line breaks inside `masque` and `wireguard` keys are removed,** because Concord ignores such proxies while mihomo accepts them.
 
-- OpenWrt >= 24.10
-- Linux Kernel >= 5.13
-- firewall4
+## Requirements
 
-## Feature
+- OpenWrt 24.10 or 25.12 with firewall4
+- `aarch64_cortex-a53`, `aarch64_cortex-a72`, `aarch64_cortex-a76`, `aarch64_generic` or `x86_64`. Concord publishes no OpenWrt-compatible build for other architectures.
+- About 20 MB of free flash, and about 15 MB more while the core updates
 
-- Transparent Proxy (Redirect/TPROXY/TUN, IPv4 and/or IPv6)
-- Access Control
-- Profile Mixin
-- Profile Editor
-- Scheduled Restart
-
-## Install & Update
-
-### A. Install From Feed (Recommended)
-
-1. Add Feed
+## Install
 
 ```shell
-# only needs to be run once
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/feed.sh | ash
+wget -O - https://seiry.github.io/sonikki/install.sh | sh
 ```
 
-2. Install
+This adds the signed feed and installs sonikki. **If Nikki is installed, it is replaced and its configuration is kept:** both use `/etc/config/nikki` and `/etc/nikki`, so they cannot be installed together.
+
+Later versions arrive through the feed:
 
 ```shell
-# you can install from shell or `Software` menu in LuCI
-# for opkg
-opkg install nikki
-opkg install luci-app-nikki
-opkg install luci-i18n-nikki-zh-cn
-# for apk
-apk add nikki
-apk add luci-app-nikki
-apk add luci-i18n-nikki-zh-cn
+# OpenWrt 25.12
+apk update && apk upgrade sonikki luci-app-sonikki
+# OpenWrt 24.10
+opkg update && opkg upgrade sonikki luci-app-sonikki
 ```
 
-### B. Install From Release
+To add only the feed, run `feed.sh` from the same address. To remove sonikki with its configuration, run `uninstall.sh`. Packages are also attached to each [release](https://github.com/seiry/sonikki/releases).
+
+## Versions
+
+`0.1.1.3-r2` is Concord `v0.1.1+3`, second sonikki revision. A workflow looks for a new Concord release every hour and publishes `-r1` for it once the packages pass the end-to-end tests on OpenWrt 24.10 and 25.12.
+
+A later package can contain an older core than the one `Update Core` installed. The package wins; press `Update Core` again.
+
+## Not supported
+
+- `mesh.tailscale`, because the packages leave out `libconcord_tsnet.so`
+- mihomo options that Concord does not have, see [its compatibility notes](https://github.com/concord-net/concord/blob/main/docs/compatibility.md)
+
+## Verifying a download
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/install.sh | ash
+gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/sonikki
 ```
 
-## Uninstall & Reset
+## Building
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/uninstall.sh | ash
+echo "src-git sonikki https://github.com/seiry/sonikki.git;main" >> feeds.conf.default
+./scripts/feeds update -a && ./scripts/feeds install -a
+make package/luci-app-sonikki/compile
 ```
 
-## How To Use
+To release a change, raise `PKG_RELEASE` in both `sonikki/Makefile` and `luci-app-sonikki/Makefile` and push to `main`.
 
-See [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
+## Credits
 
-## How does it work
-
-1. Mixin and Update profile.
-2. Run mihomo.
-3. Set scheduled restart.
-4. Set ip rule/route
-5. Generate nftables and apply it.
-
-Note that the steps above may change base on config.
-
-## Compilation
-
-```shell
-# add feed
-echo "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> "feeds.conf.default"
-# update & install feeds
-./scripts/feeds update -a
-./scripts/feeds install -a
-# make package
-make package/luci-app-nikki/compile
-```
-
-The package files will be found under `bin/packages/your_architecture/nikki`.
-
-## Dependencies
-
-- ca-bundle
-- curl
-- yq
-- firewall4
-- ip-full
-- kmod-inet-diag
-- kmod-nft-socket
-- kmod-nft-tproxy
-- kmod-tun
-- kmod-dummy
-
-## Contributors
-
-[![Contributors](https://contrib.rocks/image?repo=nikkinikki-org/OpenWrt-nikki)](https://github.com/nikkinikki-org/OpenWrt-nikki/graphs/contributors)
-
-## Special Thanks
-
-- [@ApoisL](https://github.com/apoiston)
-- [@xishang0128](https://github.com/xishang0128)
+[Nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) by Joseph Mory and its contributors, [Concord](https://github.com/concord-net/concord) by chen08209, and [nikki-concord](https://github.com/user-7392/nikki-concord), which did this first. Usage questions about the shared pages are mostly answered in the [Nikki wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki). Licensed under GPL-3.0.

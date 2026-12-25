@@ -1,0 +1,31 @@
+log-level: info
+external-controller: '[::]:9090'
+secret: e2e
+dns:
+  enable: true
+  listen: '[::]:1053'
+  enhanced-mode: redir-host
+  nameserver:
+    - 1.1.1.1
+    - 8.8.8.8
+proxies:
+  - name: masque-with-wrapped-keys
+    type: masque
+    server: 192.0.2.1
+    port: 443
+    ip: 172.16.0.2/32
+    private-key: |
+      @PRIVATE_KEY_1@
+      @PRIVATE_KEY_2@
+    public-key: |
+      @PUBLIC_KEY_1@
+      @PUBLIC_KEY_2@
+    udp: true
+proxy-groups:
+  - name: outbound
+    type: select
+    proxies:
+      - DIRECT
+      - masque-with-wrapped-keys
+rules:
+  - MATCH,outbound

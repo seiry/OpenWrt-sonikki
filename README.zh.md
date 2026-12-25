@@ -1,108 +1,69 @@
-![GitHub License](https://img.shields.io/github/license/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) ![GitHub Tag](https://img.shields.io/github/v/release/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) ![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/nikkinikki-org/OpenWrt-nikki/total?style=for-the-badge&logo=github) ![GitHub Repo stars](https://img.shields.io/github/stars/nikkinikki-org/OpenWrt-nikki?style=for-the-badge&logo=github) [![Telegram](https://img.shields.io/badge/Telegram-gray?style=for-the-badge&logo=telegram)](https://t.me/nikkinikki_org)
+# Sonikki
 
-中文 | [English](README.md)
+[English](README.md) | 中文
 
-# Nikki
+[OpenWrt-nikki](https://github.com/nikkinikki-org/OpenWrt-nikki) 的 fork，把 mihomo 换成了用 Rust 写的代理内核 [Concord](https://github.com/concord-net/concord)。LuCI 页面、访问控制、混入和透明代理都来自 Nikki。
 
-在 OpenWrt 上使用 Mihomo 进行透明代理。
+## 和 Nikki 的区别
 
-## 环境要求
+- **内置内核。** 每个安装包都带有对应架构的 Concord 官方二进制。
+- **内核可以单独更新。** 在 LuCI 点“更新核心”，就会装上最新的 Concord，不用更新 sonikki 本体。更新时会校验 SHA-256，并用你的配置测试新内核；新内核跑不起来就自动换回旧的。
+- **海外 IP 不再误绕过代理。** Nikki 的大陆 IP 列表混进了海外段（例如腾讯云的 `43.168.0.0/14`），这些流量根本不进内核（[#932](https://github.com/nikkinikki-org/OpenWrt-nikki/issues/932)）。sonikki 改用按 BGP 生成的 [MetaCubeX](https://github.com/MetaCubeX/meta-rules-dat) 数据，每次跟进 Concord 新版时一起刷新。
+- **“更新面板”在 Concord 上可用。** Concord 自己没有下载面板的接口。
+- **自动去掉 `masque` 和 `wireguard` 密钥里的换行。** mihomo 接受这种写法，Concord 会直接忽略这个节点。
 
-- OpenWrt >= 24.10
-- Linux Kernel >= 5.13
-- firewall4
+## 要求
 
-## 功能
+- OpenWrt 24.10 或 25.12，使用 firewall4
+- 架构为 `aarch64_cortex-a53`、`aarch64_cortex-a72`、`aarch64_cortex-a76`、`aarch64_generic` 或 `x86_64`。Concord 没有为其他架构发布可用于 OpenWrt 的版本。
+- 约 20 MB 可用闪存，更新内核时还要临时占用约 15 MB
 
-- 透明代理 (Redirect/TPROXY/TUN, IPv4 和/或 IPv6)
-- 访问控制
-- 配置文件混入
-- 配置文件编辑器
-- 定时重启
-
-## 安装和更新
-
-### A. 从软件源安装（推荐）
-
-1. 添加源
+## 安装
 
 ```shell
-# 只需运行一次
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/feed.sh | ash
+wget -O - https://seiry.github.io/sonikki/install.sh | sh
 ```
 
-2. 安装
+它会添加带签名的软件源并安装 sonikki。**如果已经装了 Nikki，会直接替换并保留原有配置。** 两者都使用 `/etc/config/nikki` 和 `/etc/nikki`，不能同时安装。
+
+以后通过软件源更新：
 
 ```shell
-# 你可以从 shell 执行命令安装或者从 LuCI 的`软件包`菜单安装
-# for opkg
-opkg install nikki
-opkg install luci-app-nikki
-opkg install luci-i18n-nikki-zh-cn
-# for apk
-apk add nikki
-apk add luci-app-nikki
-apk add luci-i18n-nikki-zh-cn
+# OpenWrt 25.12
+apk update && apk upgrade sonikki luci-app-sonikki
+# OpenWrt 24.10
+opkg update && opkg upgrade sonikki luci-app-sonikki
 ```
 
-### B. 从发行版安装
+只想添加软件源，运行同一地址下的 `feed.sh`；要连同配置一起卸载，运行 `uninstall.sh`。安装包也可以在 [Releases](https://github.com/seiry/sonikki/releases) 下载。
+
+## 版本号
+
+`0.1.1.3-r2` 表示 Concord `v0.1.1+3`，sonikki 的第 2 次修订。流水线每小时检查一次 Concord 新版，在 OpenWrt 24.10 和 25.12 上通过端到端测试后，自动发布对应的 `-r1`。
+
+如果你点过“更新核心”，之后安装包里带的内核可能比它旧。这时以安装包为准，再点一次“更新核心”即可。
+
+## 不支持
+
+- `mesh.tailscale`：安装包没有带 `libconcord_tsnet.so`
+- Concord 没有实现的 mihomo 选项，见[它的兼容性说明](https://github.com/concord-net/concord/blob/main/docs/compatibility.md)
+
+## 校验下载
 
 ```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/install.sh | ash
+gh attestation verify sonikki_<version>_<arch>_<branch>.tar.gz -R seiry/sonikki
 ```
-
-## 卸载并重置
-
-```shell
-wget -O - https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/uninstall.sh | ash
-```
-
-## 如何使用
-
-查看 [Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki)
-
-## 如何工作
-
-1. 混入并更新配置文件。
-2. 启动 Mihomo。
-3. 设置定时重启。
-4. 配置 IP 规则/路由。
-5. 生成防火墙配置并应用。
-
-注意上述步骤可能因配置而变动。
 
 ## 编译
 
 ```shell
-# 添加源
-echo "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> "feeds.conf.default"
-# 更新并安装源
-./scripts/feeds update -a
-./scripts/feeds install -a
-# 编译
-make package/luci-app-nikki/compile
+echo "src-git sonikki https://github.com/seiry/sonikki.git;main" >> feeds.conf.default
+./scripts/feeds update -a && ./scripts/feeds install -a
+make package/luci-app-sonikki/compile
 ```
 
-编译结果可以在`bin/packages/your_architecture/nikki`内找到。
+要发布改动，把 `sonikki/Makefile` 和 `luci-app-sonikki/Makefile` 的 `PKG_RELEASE` 一起加一，推送到 `main`。
 
-## 依赖
+## 致谢
 
-- ca-bundle
-- curl
-- yq
-- firewall4
-- ip-full
-- kmod-inet-diag
-- kmod-nft-socket
-- kmod-nft-tproxy
-- kmod-tun
-- kmod-dummy
-
-## 贡献者
-
-[![贡献者](https://contrib.rocks/image?repo=nikkinikki-org/OpenWrt-nikki)](https://github.com/nikkinikki-org/OpenWrt-nikki/graphs/contributors)
-
-## 特别感谢
-
-- [@ApoisL](https://github.com/apoiston)
-- [@xishang0128](https://github.com/xishang0128)
+[Nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)（Joseph Mory 和各位贡献者）、[Concord](https://github.com/concord-net/concord)（chen08209），以及最早做这件事的 [nikki-concord](https://github.com/user-7392/nikki-concord)。共用页面的用法大多可以在 [Nikki 的 Wiki](https://github.com/nikkinikki-org/OpenWrt-nikki/wiki) 找到。许可证为 GPL-3.0。
