@@ -90,6 +90,6 @@ log() {
 }
 
 write_update_status() {
-	printf '{ "state": "%s", "detail": "%s" }\n' "$2" "$3" > "$TEMP_DIR/update-$1.json.tmp"
+	printf '{ "state": "%s", "detail": "%s" }\n' "$2" "$(echo "$3" | tr -d '"\\' | tr '\n' ' ' | sed 's/ $//')" > "$TEMP_DIR/update-$1.json.tmp"
 	mv -f "$TEMP_DIR/update-$1.json.tmp" "$TEMP_DIR/update-$1.json"
 }

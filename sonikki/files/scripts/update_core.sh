@@ -67,7 +67,7 @@ flock -n 9 || exit 0
 
 current=$(cat "$CORE_VERSION_PATH" 2> /dev/null)
 report checking
-curl -s -f -L -m 60 --connect-timeout 15 --retry 2 -o "$release_file" "$RELEASE_API" || fail "Could not reach the GitHub API"
+error=$(curl -sS -f -L -m 60 --connect-timeout 15 --retry 2 -o "$release_file" "$RELEASE_API" 2>&1) || fail "Could not reach the GitHub API: $error"
 
 tag=$(release_field '.tag_name // ""')
 latest=$(echo "${tag#v}" | tr '+' '.')
@@ -83,7 +83,7 @@ if [ "$latest" = "$current" ]; then
 fi
 
 report downloading "$latest"
-curl -s -f -L -m 1200 --connect-timeout 15 --speed-limit 1024 --speed-time 60 -o "$CORE_PATH.new" "$url" || fail "Download failed, or there is not enough free space"
+error=$(curl -sS -f -L -m 1200 --connect-timeout 15 --speed-limit 1024 --speed-time 60 -o "$CORE_PATH.new" "$url" 2>&1) || fail "Download failed: $error"
 echo "$sha256  $CORE_PATH.new" | sha256sum -c - > /dev/null 2>&1 || fail "Checksum mismatch"
 chmod 755 "$CORE_PATH.new"
 

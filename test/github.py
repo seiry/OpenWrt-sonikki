@@ -5,7 +5,7 @@ import pathlib
 import ssl
 import sys
 
-directory, cert, key = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+address, directory, cert, key = sys.argv[1], pathlib.Path(sys.argv[2]), sys.argv[3], sys.argv[4]
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -25,7 +25,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(cert, key)
-server = http.server.ThreadingHTTPServer(("0.0.0.0", 443), Handler)
+server = http.server.ThreadingHTTPServer((address, 443), Handler)
 server.socket = context.wrap_socket(server.socket, server_side=True)
 print(json.dumps({"serving": str(directory)}), flush=True)
 server.serve_forever()

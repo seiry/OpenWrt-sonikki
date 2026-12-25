@@ -37,7 +37,8 @@ finish() {
 	local result=$?
 	if [ "$result" != 0 ]; then
 		echo "::group::router state"
-		rsh 'cat /var/log/nikki/app.log; echo ---; tail -n 60 /var/log/nikki/core.log; echo ---; logread | tail -n 60; echo ---; nft list table inet nikki | grep -vE "^\s+([0-9a-f.:/]+(, )?)+,?$" | tail -n 80; ip addr; ip rule' || true
+		rsh 'cat /var/log/nikki/app.log; echo ---; tail -n 60 /var/log/nikki/core.log; echo ---; logread | tail -n 60; echo ---; nft list table inet nikki | grep -vE "^\s+([0-9a-f.:/]+(, )?)+,?$" | tail -n 80; ip addr; ip rule; ip route; for dns in 1.1.1.1 8.8.8.8; do nslookup downloads.openwrt.org $dns; done' || true
+		cat "$work/github.log" || true
 		echo "::endgroup::"
 	fi
 	docker rm -f router client > /dev/null 2>&1 || true
@@ -53,10 +54,10 @@ start_router() {
 	docker network create --subnet 172.30.0.0/24 --gateway "$wan_gateway" e2e-wan > /dev/null
 	docker network create --internal --subnet 172.31.0.0/24 --gateway 172.31.0.1 e2e-lan > /dev/null
 	docker create --name router --privileged --device /dev/net/tun \
-		--network e2e-wan --ip "$router_wan" \
+		--network "name=e2e-wan,ip=$router_wan,driver-opt=com.docker.network.endpoint.ifname=wan0" \
+		--network "name=e2e-lan,ip=$router_lan,driver-opt=com.docker.network.endpoint.ifname=lan0" \
 		--add-host "api.github.com:$wan_gateway" --add-host "core.example.com:$wan_gateway" \
 		"$image" /sbin/init > /dev/null
-	docker network connect --ip "$router_lan" e2e-lan router
 	cat > "$work/network" <<- CONFIG
 		config interface 'loopback'
 			option device 'lo'
@@ -64,7 +65,7 @@ start_router() {
 			option ipaddr '127.0.0.1'
 			option netmask '255.0.0.0'
 		config interface 'wan'
-			option device 'eth0'
+			option device 'wan0'
 			option proto 'static'
 			option ipaddr '$router_wan'
 			option netmask '255.255.255.0'
@@ -72,7 +73,7 @@ start_router() {
 			list dns '1.1.1.1'
 			list dns '8.8.8.8'
 		config interface 'lan'
-			option device 'eth1'
+			option device 'lan0'
 			option proto 'static'
 			option ipaddr '$router_lan'
 			option netmask '255.255.255.0'
@@ -98,7 +99,8 @@ serve_github() {
 	openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=e2e-github \
 		-addext "subjectAltName=DNS:api.github.com,DNS:core.example.com" \
 		-keyout "$work/tls.key" -out "$work/tls.crt" 2> /dev/null
-	sudo python3 "$here/github.py" "$work/releases" "$work/tls.crt" "$work/tls.key" > "$work/github.log" 2>&1 &
+	sudo python3 "$here/github.py" "$wan_gateway" "$work/releases" "$work/tls.crt" "$work/tls.key" > "$work/github.log" 2>&1 &
+	wait_for 10 "the stand-in GitHub" grep serving "$work/github.log"
 	docker exec -i router sh -c 'cat >> /etc/ssl/certs/ca-certificates.crt' < "$work/tls.crt"
 }
 
@@ -119,13 +121,14 @@ core_pid() { rsh 'pidof concord' | tr -d '\r\n'; }
 run_update() {
 	r ubus call luci.nikki update "{\"target\":\"$1\"}" > /dev/null
 	wait_for 150 "the $1 update to end" update_ended "$1"
-	r ubus call luci.nikki update_status "{\"target\":\"$1\"}" | tr -d '\n\t'
+	r ubus call luci.nikki update_status "{\"target\":\"$1\"}" | tr -d '\n\t' | tee /dev/stderr
 	echo
 }
 update_ended() { r ubus call luci.nikki update_status "{\"target\":\"$1\"}" | grep -E '"(done|latest|failed)"' > /dev/null; }
 
 install_configured_nikki() {
-	rsh 'wget -O /tmp/nikki-feed.sh https://raw.githubusercontent.com/nikkinikki-org/OpenWrt-nikki/refs/heads/main/feed.sh && ash /tmp/nikki-feed.sh && if [ -x /usr/bin/apk ]; then apk add mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; else opkg install mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; fi' > "$work/nikki.log" 2>&1 \
+	wait_for 60 "the original Nikki's feed script" r wget -O /tmp/nikki-feed.sh https://raw.githubusercontent.com/nikkinikki-org/OpenWrt-nikki/refs/heads/main/feed.sh
+	rsh 'ash /tmp/nikki-feed.sh && if [ -x /usr/bin/apk ]; then apk add mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; else opkg install mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; fi' > "$work/nikki.log" 2>&1 \
 		|| { tail -n 40 "$work/nikki.log"; die "could not install the original Nikki"; }
 
 	local private public

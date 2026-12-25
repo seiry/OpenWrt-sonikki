@@ -31,7 +31,7 @@ ui_dir="$RUN_DIR/${ui_path%/}"
 report downloading
 rm -rf "$work_dir"
 mkdir -p "$work_dir/files" "$ui_dir"
-curl -s -f -L -m 600 --connect-timeout 15 --retry 2 -o "$work_dir/ui.zip" "$url" || fail "Download failed"
+error=$(curl -sS -f -L -m 600 --connect-timeout 15 --retry 2 -o "$work_dir/ui.zip" "$url" 2>&1) || fail "Download failed: $error"
 unzip -q "$work_dir/ui.zip" -d "$work_dir/files" || fail "The download is not a zip archive"
 rm -f "$work_dir/ui.zip"
 index=$(find "$work_dir/files" -maxdepth 2 -name index.html | head -n 1)
