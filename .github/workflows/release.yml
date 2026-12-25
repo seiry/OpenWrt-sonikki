@@ -59,9 +59,11 @@ jobs:
           INDEX: 1
           KEY_BUILD: ${{ secrets.KEY_BUILD }}
           PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
-          # Without the other default feeds the SDK records the dependencies but does not compile them.
+          # Without the packages feed the SDK records yq (Go) and curl as dependencies but does not compile them.
           NO_DEFAULT_FEEDS: 1
-          EXTRA_FEEDS: src-git|luci|https://github.com/openwrt/luci.git;${{ matrix.branch }}
+          EXTRA_FEEDS: >-
+            src-git|base|https://github.com/openwrt/openwrt.git;${{ matrix.branch }}
+            src-git|luci|https://github.com/openwrt/luci.git;${{ matrix.branch }}
           NO_REFRESH_CHECK: true
           NO_SHFMT_CHECK: true
       - name: Collect the feed directory
