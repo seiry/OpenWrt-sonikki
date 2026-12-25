@@ -157,6 +157,7 @@ test_replaces_nikki() {
 	install_configured_nikki
 	rsh "wget -q -O /tmp/install.sh $mirror/install.sh && REPOSITORY_URL=$mirror sh /tmp/install.sh" > "$work/install.log" 2>&1 \
 		|| { tail -n 60 "$work/install.log"; die "install.sh failed"; }
+	if grep -E 'Purging kmod-' "$work/install.log"; then die "replacing Nikki removed kernel modules"; fi
 	local installed
 	installed=$(rsh 'if [ -x /usr/bin/apk ]; then apk list -I --manifest; else opkg list-installed; fi')
 	for package in sonikki luci-app-sonikki luci-i18n-sonikki-zh-cn; do

@@ -37,8 +37,11 @@ cp /etc/config/nikki "$download_dir/nikki.conf"
 
 if [ -x /usr/bin/apk ]; then
 	apk add unzip libstdcpp libgcc && apk fetch $packages || exit 1
+	# Kernel modules built into a custom firmware cannot be downloaded again once they are removed.
+	orphans="$(apk del --simulate $replaced | sed -n 's/^.* Purging \([^ ]*\) .*$/\1/p' | grep -vE '^(nikki|luci-(app|i18n)-nikki.*|mihomo-.*)$')"
+	[ -z "$orphans" ] || apk add $orphans || exit 1
 	apk del $replaced
-	apk add --allow-untrusted ./*.apk && apk add $packages
+	apk add --allow-untrusted ./*.apk && apk add $packages && { [ -z "$orphans" ] || apk del $orphans; }
 else
 	opkg install unzip libstdcpp libgcc && opkg download $packages || exit 1
 	opkg remove $replaced
