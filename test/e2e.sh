@@ -99,8 +99,7 @@ serve_github() {
 		-addext "subjectAltName=DNS:api.github.com,DNS:core.example.com" \
 		-keyout "$work/tls.key" -out "$work/tls.crt" 2> /dev/null
 	sudo python3 "$here/github.py" "$work/releases" "$work/tls.crt" "$work/tls.key" > "$work/github.log" 2>&1 &
-	docker cp "$work/tls.crt" router:/tmp/tls.crt
-	rsh 'cat /tmp/tls.crt >> /etc/ssl/certs/ca-certificates.crt'
+	docker exec -i router sh -c 'cat >> /etc/ssl/certs/ca-certificates.crt' < "$work/tls.crt"
 }
 
 release_core() {
@@ -126,7 +125,7 @@ run_update() {
 update_ended() { r ubus call luci.nikki update_status "{\"target\":\"$1\"}" | grep -E '"(done|latest|failed)"' > /dev/null; }
 
 install_configured_nikki() {
-	rsh 'wget -q -O /tmp/nikki-feed.sh https://github.com/nikkinikki-org/OpenWrt-nikki/raw/refs/heads/main/feed.sh && ash /tmp/nikki-feed.sh && if [ -x /usr/bin/apk ]; then apk add mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; else opkg install mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; fi' > "$work/nikki.log" 2>&1 \
+	rsh 'wget -O /tmp/nikki-feed.sh https://raw.githubusercontent.com/nikkinikki-org/OpenWrt-nikki/refs/heads/main/feed.sh && ash /tmp/nikki-feed.sh && if [ -x /usr/bin/apk ]; then apk add mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; else opkg install mihomo-meta nikki luci-app-nikki luci-i18n-nikki-zh-cn luci-i18n-base-zh-cn; fi' > "$work/nikki.log" 2>&1 \
 		|| { tail -n 40 "$work/nikki.log"; die "could not install the original Nikki"; }
 
 	local private public
